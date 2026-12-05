@@ -9,6 +9,12 @@ import {
   CircularProgress,
   IconButton,
   Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
   TextField,
   Tooltip,
   Typography,
@@ -350,80 +356,120 @@ const [phoneError, setPhoneError] = useState("");
         </Box>
       ) : null}
 
-      <Stack spacing={0.75}>
-        {agencies.map((agency) => (
-          <Stack
-            key={agency.id}
-            direction="row"
-            spacing={1.5}
-            sx={{
-              alignItems: "center",
-              border: "1px solid",
-              borderColor: "#E9EFF3",
-              borderRadius: "8px",
-              px: 1.5,
-              py: 1,
-            }}
-          >
-            <Typography
-              color="text.secondary"
-              sx={{ fontSize: 12, fontVariantNumeric: "tabular-nums", width: 22, flexShrink: 0 }}
-            >
+      <TableContainer
+  sx={{
+    border: "1px solid #E9EFF3",
+    borderRadius: "10px",
+    width: "100%",
+    overflowX: "auto",
+  }}
+>
+  <Table
+    size="small"
+    sx={{
+      minWidth: 600,
+      "& .MuiTableCell-root": {
+        borderBottom: "1px solid #E9EFF3",
+        py: 2,
+        px: 2,
+      },
+    }}
+  >
+    {/* Table headings */}
+    <TableHead>
+      <TableRow sx={{ backgroundColor: "#F8FAFC" }}>
+        <TableCell sx={{ fontWeight: 700 }}>Rank</TableCell>
+        <TableCell sx={{ fontWeight: 700 }}>Agency</TableCell>
+        <TableCell sx={{ fontWeight: 700 }}>Commission</TableCell>
+        <TableCell sx={{ fontWeight: 700 }}>Grade</TableCell>
+        <TableCell sx={{ fontWeight: 700 }}>Actions</TableCell>
+      </TableRow>
+    </TableHead>
+
+    {/* Agency rows */}
+    <TableBody>
+      {agencies.map((agency) => (
+        <TableRow key={agency.id} hover>
+          {/* Rank */}
+          <TableCell>
+            <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
               {agency.ranking ?? "—"}
             </Typography>
+          </TableCell>
 
-            <Typography sx={{ fontSize: 13.5, fontWeight: 600, flex: 1, minWidth: 0 }}>
+          {/* Agency Name */}
+          <TableCell sx={{ minWidth: 180 }}>
+            <Typography
+              title={agency.agencyName}
+              sx={{
+                fontSize: 13.5,
+                fontWeight: 600,
+              }}
+            >
               {agency.agencyName}
             </Typography>
+          </TableCell>
 
-            <Typography
-              sx={{ fontSize: 13, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}
-            >
-              {agency.commissionPercentage == null ? "—" : `${agency.commissionPercentage}%`}
+          {/* Commission */}
+          <TableCell>
+            <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
+              {agency.commissionPercentage == null
+                ? "—"
+                : `${agency.commissionPercentage}%`}
             </Typography>
+          </TableCell>
 
+          {/* Grade */}
+          <TableCell>
             {agency.commissionGrade ? (
-              <Tooltip title="Grade band, from the commission">
-                <Chip
-                  label={agency.commissionGrade}
-                  size="small"
-                  sx={{
-                    ...(GRADE_STYLES[agency.commissionGrade] ?? {}),
-                    fontWeight: 700,
-                    height: 20,
-                    minWidth: 26,
-                    flexShrink: 0,
-                  }}
-                />
-              </Tooltip>
-            ) : null}
-
-            {canManage ? (
-              <Tooltip title="Edit rank and commission">
-                <IconButton
-                  aria-label={`Edit ${agency.agencyName}`}
-                  disabled={save.isPending}
-                  size="small"
-                  onClick={() => startEdit(agency)}
-                >
-                  <EditOutlined fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            ) : null}
-
-            {canManage ? (
-              <IconButton
-                aria-label={`Remove ${agency.agencyName}`}
-                disabled={remove.isPending}
+              <Chip
+                label={agency.commissionGrade}
                 size="small"
-                onClick={() => remove.mutate(agency.id)}
-              >
-                <DeleteOutlineRounded fontSize="small" />
-              </IconButton>
+                sx={{
+                  ...(GRADE_STYLES[agency.commissionGrade] ?? {}),
+                  fontWeight: 700,
+                  height: 22,
+                }}
+              />
+            ) : (
+              "—"
+            )}
+          </TableCell>
+
+          {/* Actions */}
+          <TableCell>
+            {canManage ? (
+              <Stack direction="row" spacing={0.5} alignItems="center">
+                <Tooltip title="Edit rank and commission">
+                  <IconButton
+                    aria-label={`Edit ${agency.agencyName}`}
+                    disabled={save.isPending}
+                    size="small"
+                    onClick={() => startEdit(agency)}
+                  >
+                    <EditOutlined fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+
+                <Tooltip title="Remove agency">
+                  <IconButton
+                    aria-label={`Remove ${agency.agencyName}`}
+                    disabled={remove.isPending}
+                    size="small"
+                    onClick={() => remove.mutate(agency.id)}
+                  >
+                    <DeleteOutlineRounded fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              </Stack>
             ) : null}
-          </Stack>
-        ))}
-      </Stack>
+          </TableCell>
+        </TableRow>
+      ))}
+    </TableBody>
+  </Table>
+</TableContainer>
+
     </>
   );
 }

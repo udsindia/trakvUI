@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TuneRounded } from "@mui/icons-material";
 import SearchRounded from "@mui/icons-material/SearchRounded";
-import { Badge, Box, Button, CircularProgress, Drawer, InputAdornment, Paper, Stack, TextField, Typography } from "@mui/material";
+import { Badge, Box, Button, CircularProgress, Drawer,FormControl, InputAdornment,MenuItem, Paper,Select, Stack, TextField, Typography } from "@mui/material";
 import { NAVBAR_HEIGHT } from "@/app/layout/Navbar";
 import { ApplicationQuickFilters, type ApplicationQuickFilterTab } from "@/modules/applications/components/ApplicationQuickFilters";
 import { ApplicationTableContainer, type ApplicationRow } from "@/modules/applications/components/ApplicationTableContainer";
@@ -13,10 +13,12 @@ import { applicationStageLabel } from "@/modules/applications/applicationStage";
 import { FilterPanel, type FilterConfig, type FilterPanelValues } from "@/shared/components/FilterPanel";
 import { useCountries } from "@/modules/universities/useUniversitiesCatalog";
 import { ALL_PAGE_SIZE } from "@/shared/components/DataTable";
+import { httpClient } from "@/shared/services/http/client";
 
 const DEFAULT_PAGE_SIZE = 10;
 // The page filters and pages the list client-side (see applicationsApi), so "All" is just a page size that fits it.
 const PAGE_SIZE_OPTIONS = [10, 20, 50, ALL_PAGE_SIZE];
+// Stores the selected intake year for the Applications page filter.Resets to All Intakes when the page component is remounted.
 
 function countActiveFilters(values: FilterPanelValues, config: FilterConfig[]): number {
   return config.reduce((count, filterConfig) => {
@@ -48,6 +50,7 @@ function mapBackendApplicationToRow(app: BackendApplication): ApplicationRow {
     course: app.course ?? app.courseName ?? "",
     partnerAgency: app.partnerAgencyName ?? "",
     intake: [app.intakeMonth, app.intakeYear].filter(Boolean).join(" "),
+    intakeYear: String(app.intakeYear ?? ""),
     stage: applicationStageLabel(app),
     createdAt: app.createdAt,
     // Older servers do not send the flag; leave Edit on there and let the save decide.
@@ -56,16 +59,31 @@ function mapBackendApplicationToRow(app: BackendApplication): ApplicationRow {
 }
 
 export function ApplicationDashboardPage() {
-  // Remembered for the tab, so opening an application and coming back keeps the list as it was.
-  const [filterValues, setFilterValues] = useSessionState<FilterPanelValues>("applications.filters", {
+  const [intakeYearFilter, setIntakeYearFilter] = useState("");
+  const [partnerAgencyFilter, setPartnerAgencyFilter] = useState("");
+  const [filterValues, setFilterValues] = useSessionState<FilterPanelValues>(
+  "applications.filters",
+  {
     country: "",
     stage: "",
-  });
+    partnerAgency: "",
+    intakeYear: "",
+  },
+);
   const [activeQuickFilter, setActiveQuickFilter] = useSessionState("applications.quickFilter", "all");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useSessionState("applications.search", "");
   const [page, setPage] = useSessionState("applications.page", 1);
   const [pageSize, setPageSize] = useSessionState("applications.pageSize", DEFAULT_PAGE_SIZE);
+  // Generate intake years dynamically, starting from the current year and including the next 10 years.
+const currentYear = new Date().getFullYear();
+
+const startYear = currentYear ;
+
+const intakeYears = Array.from(
+  { length: 11},
+  (_, index) => startYear + index
+);
 
   const queryClient = useQueryClient();
 
@@ -81,6 +99,14 @@ export function ApplicationDashboardPage() {
   const handleDeleteApplication = (id: string) => deleteMutation.mutateAsync(id);
 
   const { data: countries = [] } = useCountries();
+
+  const { data: partnerAgencies = [] } = useQuery({
+  queryKey: ["partner-agencies", "all"],
+  queryFn: async () => {
+    const response = await httpClient.get<{ id: string; name: string }[]>("/partner-agencies");
+    return response.data ?? [];
+  },
+});
 
   const appRows: ApplicationRow[] = useMemo(
     () => backendApps.map(mapBackendApplicationToRow),
@@ -106,12 +132,38 @@ export function ApplicationDashboardPage() {
   );
 
   const filterConfig: FilterConfig[] = useMemo(
-    () => [
-      { type: "dropdown", label: "Target Country", key: "country", placeholder: "All Countries", options: distinctCountries },
-      { type: "dropdown", label: "Stage", key: "stage", placeholder: "All Stages", options: distinctStages },
-    ],
-    [distinctCountries, distinctStages],
-  );
+  () => [
+    {
+      type: "dropdown",
+      label: "Target Country",
+      key: "country",
+      placeholder: "All Countries",
+      options: distinctCountries,
+    },
+    {
+      type: "dropdown",
+      label: "Stage",
+      key: "stage",
+      placeholder: "All Stages",
+      options: distinctStages,
+    },
+    {
+      type: "dropdown",
+      label: "Partner Agency",
+      key: "partnerAgency",
+      placeholder: "All Agencies",
+      options: partnerAgencies.map((agency) => agency.name),
+    },
+    {
+      type: "dropdown",
+      label: "Intake Year",
+      key: "intakeYear",
+      placeholder: "All Intakes",
+      options: intakeYears.map((year) => String(year)),
+},
+  ],
+  [distinctCountries, distinctStages, partnerAgencies,intakeYears],
+);
 
   const activeFilterCount = countActiveFilters(filterValues, filterConfig);
 
@@ -134,13 +186,22 @@ export function ApplicationDashboardPage() {
         if (activeQuickFilter !== "all" && row.stage !== activeQuickFilter) return false;
         if (countryFilter && row.targetCountry !== countryFilter) return false;
         if (stageFilter && row.stage !== stageFilter) return false;
+        if (partnerAgencyFilter && row.partnerAgency !== partnerAgencyFilter) return false;
+        if (intakeYearFilter && row.intakeYear !== intakeYearFilter) return false;
+        if (filterValues.partnerAgency && row.partnerAgency !== filterValues.partnerAgency) return false;
+        if (filterValues.intakeYear && row.intakeYear !== filterValues.intakeYear) return false;
+
+if (
+  filterValues.intakeYear &&
+  row.intakeYear !== filterValues.intakeYear
+) return false;
         if (query) {
           const haystack = `${row.studentName} ${row.email} ${row.targetUniversity} ${row.course}`.toLowerCase();
           if (!haystack.includes(query)) return false;
         }
         return true;
       }),
-    [appRows, activeQuickFilter, countryFilter, stageFilter, query],
+    [appRows, activeQuickFilter, countryFilter, stageFilter,partnerAgencyFilter,intakeYearFilter,filterValues.partnerAgency,filterValues.intakeYear, query],
   );
 
   const visibleCount = filteredRows.length;
@@ -214,8 +275,89 @@ export function ApplicationDashboardPage() {
         >
           <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", width: "100%" }}>
             <Box sx={{ flex: 1, minWidth: 0 }}>
-              <ApplicationQuickFilters activeKey={activeQuickFilter} tabs={quickFilterTabs} onChange={handleQuickFilterChange} />
-            </Box>
+  <Stack direction="row" spacing={1.5} alignItems="center" sx={{flexWrap: "wrap",rowGap: 1.5,}}
+>
+
+    <Box sx={{ flex: 1, minWidth: 0 }}>
+      <ApplicationQuickFilters
+        activeKey={activeQuickFilter}
+        tabs={quickFilterTabs}
+        onChange={handleQuickFilterChange}
+      />
+    </Box>
+    <FormControl
+  size="small"
+  sx={{
+    flex: "1 1 0",
+    width: "50%",
+    minWidth: 0,
+    display: { xs: "none", sm: "block" },
+  }}
+>
+  <Select<string>
+    value={intakeYearFilter}
+    displayEmpty
+    onChange={(event) => {
+      setIntakeYearFilter(event.target.value);
+      setPage(1);
+    }}
+    sx={{
+  width: "100%",
+  borderRadius: "9px",
+  fontSize: 13,
+}}
+    MenuProps={{
+      PaperProps: {
+        sx: {
+          maxHeight: 250,
+          overflowY: "auto",
+        },
+      },
+    }}
+  >
+    <MenuItem value="">Intakes</MenuItem>
+
+    {intakeYears.map((year) => (
+      <MenuItem key={year} value={String(year)}>
+        {year}
+      </MenuItem>
+    ))}
+  </Select>
+</FormControl>
+
+   <FormControl
+  size="small"
+  sx={{
+    flex: "1 1 0",
+    width: "50%",
+    minWidth: 0,
+    display: { xs: "none", sm: "block" },
+  }}
+>
+  <Select<string>
+    value={partnerAgencyFilter}
+    displayEmpty
+    onChange={(event) => {
+      setPartnerAgencyFilter(event.target.value);
+      setPage(1);
+    }}
+    sx={{
+  width: "100%",
+  borderRadius: "9px",
+  fontSize: 13,
+}}
+  >
+    <MenuItem value="">Partner Agencies</MenuItem>
+
+    {partnerAgencies.map((agency) => (
+      <MenuItem key={agency.id} value={agency.name}>
+        {agency.name}
+      </MenuItem>
+    ))}
+  </Select>
+</FormControl>
+  </Stack>
+</Box>
 
             <TextField
               placeholder="Search student, email, university or course"

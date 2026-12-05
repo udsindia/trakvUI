@@ -20,6 +20,8 @@ export type ApplicationRow = {
   partnerAgency: string;
   /** e.g. "September 2026", or empty. */
   intake: string;
+  /** The intake year used for filtering applications. */
+intakeYear: string;
   stage: string;
   createdAt: string;
   /** Open and at or before Visa Applied; afterwards details are frozen. */

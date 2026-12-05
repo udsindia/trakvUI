@@ -355,6 +355,21 @@ export function FilterPanel({
                 <FormControl disabled={filterConfig.disabled} fullWidth size="small" sx={controlSx}>
                   <Select
                     displayEmpty
+                    MenuProps={{
+                             PaperProps: {
+                             sx: {
+                             maxHeight: 250,
+                             overflowY: "auto",
+                             "&::-webkit-scrollbar": {
+                              width: 6,
+                              },
+                              "&::-webkit-scrollbar-thumb": {
+                              backgroundColor: "rgba(148, 163, 184, 0.45)",
+                              borderRadius: 999,
+                              },
+                              },
+                              },
+                              }}
                     value={typeof currentValue === "string" ? currentValue : ""}
                     renderValue={(selected) => {
                       if (!selected) {
